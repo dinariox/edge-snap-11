@@ -139,6 +139,9 @@ PlasmaCore.Dialog {
 
     function snapTo(w, mode, output) {
         if (w.minimized) w.minimized = false;
+        // Untile first: KWin merges a new quick tile with the current one
+        // (e.g. tiled Bottom + Right = BottomRight quarter).
+        if (w.tile) w.tile = null;
 
         // Put the window's centre on the target output (size unchanged) so
         // KWin's quick tile acts on the right screen and restores the old size

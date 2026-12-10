@@ -27,7 +27,10 @@ PlasmaCore.Dialog {
     location: PlasmaCore.Types.Floating
     type: PlasmaCore.Dialog.OnScreenDisplay
     backgroundHints: PlasmaCore.Types.StandardBackground   // themed + blurred by KWin
-    flags: Qt.BypassWindowManagerHint | Qt.FramelessWindowHint
+    // Qt.Popup: KWin never gives script windows normal keyboard focus, but it
+    // forwards keys to internal popups and closes them on any click outside
+    // (or when another window gets activated). That gives us Esc + click-away.
+    flags: Qt.BypassWindowManagerHint | Qt.FramelessWindowHint | Qt.Popup
     hideOnWindowDeactivate: true
     visible: false
 

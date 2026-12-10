@@ -5,9 +5,9 @@
         "Description": "Drag-to-edge snapping that splits portrait monitors into top/bottom halves (Windows 11 style)",
         "EnabledByDefault": false,
         "Icon": "preferences-system-windows-effect-slide",
-        "Id": "portraitedgesnap",
+        "Id": "edgesnap11",
         "License": "GPL-3.0+",
-        "Name": "Portrait Edge Snap",
+        "Name": "Edge Snap 11",
         "Version": "1.0.0"
     },
     "KPackageStructure": "KWin/Script",

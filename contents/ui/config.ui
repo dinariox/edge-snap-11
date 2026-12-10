@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>PortraitSnapConfig</class>
- <widget class="QWidget" name="PortraitSnapConfig">
+ <class>EdgeSnap11Config</class>
+ <widget class="QWidget" name="EdgeSnap11Config">
   <layout class="QFormLayout" name="formLayout">
    <item row="0" column="0">
     <widget class="QLabel" name="l1"><property name="text"><string>Edge trigger distance (px):</string></property></widget>

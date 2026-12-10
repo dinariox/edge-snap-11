@@ -1,4 +1,4 @@
-# Portrait Edge Snap (KWin script)
+# Edge Snap 11 (KWin script)
 
 Windows‑11‑style drag‑to‑edge snapping for Plasma 6 (Wayland). Portrait monitors get top and bottom halves.
 
@@ -21,18 +21,22 @@ KWin's built‑in edge tiling and edge maximize are switched off because they ca
 ./uninstall.sh   # removes the script and turns KWin's edge tiling and maximize back on
 ```
 
-The first install saves your original config to `~/.config/kwinrc.portraitedgesnap-backup`.
+The first install saves your original config to `~/.config/kwinrc.edgesnap11-backup`.
 
 ## Settings
 
-System Settings → Window Management → KWin Scripts → Portrait Edge Snap → configure:
+System Settings → Window Management → KWin Scripts → Edge Snap 11 → configure:
 edge trigger distance (px), corner size (% of edge), where the portrait side edge switches from top to bottom (%), debug logging.
 
 ## Debugging
 
 ```bash
-journalctl --user -f | grep portraitedgesnap
+journalctl --user -f | grep edgesnap11
 ```
 
-Note: KWin keeps QML files in memory. If a broken `main.qml` was loaded once, it keeps showing the old error until
-you log out and back in, even after the file is fixed.
+## Layout
+
+- `contents/ui/main.qml`: a small entry point. KWin keeps a script's QML in memory for the whole session, keyed by its
+  path, so this file loads the real script with a unique URL each time. That way `./install.sh` updates take effect
+  right away, without logging out. Keep this file stable: a change to it only applies after the next login.
+- `contents/ui/EdgeSnap.qml`: zone detection, snapping and the preview outline.

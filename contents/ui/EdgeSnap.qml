@@ -26,12 +26,17 @@ PlasmaCore.Dialog {
         height: root.zone ? root.zone.rect.height : 1
         color: "transparent"
 
+        // Follow the system color scheme (accent color = highlight color)
+        Kirigami.Theme.colorSet: Kirigami.Theme.View
+        Kirigami.Theme.inherit: false
+
         Rectangle {
+            readonly property color base: root.useSystemColor ? Kirigami.Theme.highlightColor : root.customColor
             anchors.fill: parent
             anchors.margins: 6
             radius: 10
-            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.25)
-            border.color: Kirigami.Theme.highlightColor
+            color: Qt.alpha(base, 0.25)
+            border.color: base
             border.width: 2
         }
     }
@@ -40,6 +45,17 @@ PlasmaCore.Dialog {
     readonly property real cornerRatio: KWin.readConfig("cornerPercent", 10) / 100
     readonly property real portraitSplit: KWin.readConfig("portraitSplitPercent", 50) / 100
     readonly property bool debug: KWin.readConfig("debugLogging", false)
+    readonly property bool useSystemColor: KWin.readConfig("useSystemColor", true)
+    readonly property color customColor: parseColor(KWin.readConfig("customColor", "61,174,233"))
+
+    // KConfig stores colors as "r,g,b[,a]"; readConfig may also hand back a color or "#rrggbb"
+    function parseColor(v) {
+        if (typeof v !== "string") return v;
+        const parts = v.split(",").map(x => parseInt(x.trim(), 10));
+        if (parts.length >= 3 && parts.every(n => !isNaN(n)))
+            return Qt.rgba(parts[0] / 255, parts[1] / 255, parts[2] / 255, parts.length > 3 ? parts[3] / 255 : 1);
+        return v;
+    }
 
     // Window currently being dragged and the zone under the cursor
     property var dragWindow: null
@@ -183,7 +199,7 @@ PlasmaCore.Dialog {
     Component.onCompleted: {
         const ws = Workspace.stackingOrder;
         for (let i = 0; i < ws.length; i++) hookWindow(ws[i]);
-        log("loaded");
+        log("loaded, preview color: " + (useSystemColor ? "system accent" : customColor));
     }
 
     // ---- preview overlay ---------------------------------------------------

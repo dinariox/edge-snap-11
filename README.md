@@ -26,7 +26,8 @@ The first install saves your original config to `~/.config/kwinrc.edgesnap11-bac
 ## Settings
 
 System Settings → Window Management → KWin Scripts → Edge Snap 11 → configure:
-edge trigger distance (px), corner size (% of edge), where the portrait side edge switches from top to bottom (%), debug logging.
+edge trigger distance (px), corner size (% of edge), where the portrait side edge switches from top to bottom (%),
+preview color (system accent color by default, or a custom color), debug logging.
 
 ## Debugging
 

@@ -22,10 +22,33 @@
     <widget class="QSpinBox" name="kcfg_portraitSplitPercent"><property name="minimum"><number>10</number></property><property name="maximum"><number>90</number></property></widget>
    </item>
    <item row="3" column="0" colspan="2">
+    <widget class="QCheckBox" name="kcfg_useSystemColor"><property name="text"><string>Use system accent color for the snap preview</string></property></widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QLabel" name="l4"><property name="text"><string>Custom preview color:</string></property></widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="KColorButton" name="kcfg_customColor"/>
+   </item>
+   <item row="5" column="0" colspan="2">
     <widget class="QCheckBox" name="kcfg_debugLogging"><property name="text"><string>Debug logging (journalctl)</string></property></widget>
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>KColorButton</class>
+   <extends>QPushButton</extends>
+   <header>kcolorbutton.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
- <connections/>
+ <connections>
+  <connection>
+   <sender>kcfg_useSystemColor</sender>
+   <signal>toggled(bool)</signal>
+   <receiver>kcfg_customColor</receiver>
+   <slot>setDisabled(bool)</slot>
+  </connection>
+ </connections>
 </ui>

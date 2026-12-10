@@ -47,6 +47,7 @@ PlasmaCore.Dialog {
     readonly property bool debug: KWin.readConfig("debugLogging", false)
     readonly property bool useSystemColor: KWin.readConfig("useSystemColor", true)
     readonly property color customColor: parseColor(KWin.readConfig("customColor", "61,174,233"))
+    readonly property bool enableSnapAssist: KWin.readConfig("enableSnapAssist", true)
 
     // KConfig stores colors as "r,g,b[,a]"; readConfig may also hand back a color or "#rrggbb"
     function parseColor(v) {
@@ -75,7 +76,6 @@ PlasmaCore.Dialog {
         const output = Workspace.screenAt(pos);
         if (!output) return null;
         const g = output.geometry;                   // physical edges, for hit-testing
-        const a = Workspace.clientArea(KWin.MaximizeArea, output, Workspace.currentDesktop); // usable area, for preview
         const d = triggerDistance;
 
         const left = pos.x <= g.x + d;
@@ -106,7 +106,12 @@ PlasmaCore.Dialog {
             // bottom edge on landscape: nothing, same as stock KWin
         }
         if (!mode) return null;
+        return { mode: mode, output: output, rect: slotRect(mode, output) };
+    }
 
+    // Geometry of a snap mode inside the usable area of an output
+    function slotRect(mode, output) {
+        const a = Workspace.clientArea(KWin.MaximizeArea, output, Workspace.currentDesktop);
         const hw = Math.round(a.width / 2), hh = Math.round(a.height / 2);
         const rects = {
             Maximize:    { x: a.x,      y: a.y,      width: a.width,      height: a.height },
@@ -119,7 +124,7 @@ PlasmaCore.Dialog {
             BottomLeft:  { x: a.x,      y: a.y + hh, width: hw,           height: a.height - hh },
             BottomRight: { x: a.x + hw, y: a.y + hh, width: a.width - hw, height: a.height - hh },
         };
-        return { mode: mode, output: output, rect: rects[mode] };
+        return rects[mode];
     }
 
     // ---- applying ----------------------------------------------------------
@@ -127,24 +132,125 @@ PlasmaCore.Dialog {
     function applyZone(w, z) {
         if (!w || !z || w.deleted) return;
         log("snap " + w.caption + " -> " + z.mode + " on " + z.output.name);
+        snapTo(w, z.mode, z.output);
+        if (enableSnapAssist && z.mode !== "Maximize")
+            Qt.callLater(() => startAssist(w, z.mode, z.output));
+    }
+
+    function snapTo(w, mode, output) {
+        if (w.minimized) w.minimized = false;
 
         // Put the window's centre on the target output (size unchanged) so
         // KWin's quick tile acts on the right screen and restores the old size
         // when the window is dragged out again.
         const f = w.frameGeometry;
-        const a = Workspace.clientArea(KWin.MaximizeArea, z.output, Workspace.currentDesktop);
-        if (Workspace.screenAt(Qt.point(f.x + f.width / 2, f.y + f.height / 2)) !== z.output) {
+        const a = Workspace.clientArea(KWin.MaximizeArea, output, Workspace.currentDesktop);
+        if (Workspace.screenAt(Qt.point(f.x + f.width / 2, f.y + f.height / 2)) !== output) {
             const nx = a.x + Math.max(0, (a.width - f.width) / 2);
             const ny = a.y + Math.max(0, (a.height - f.height) / 2);
             w.frameGeometry = Qt.rect(nx, ny, f.width, f.height);
         }
 
         Workspace.activeWindow = w;
-        if (z.mode === "Maximize") {
+        if (mode === "Maximize") {
             w.setMaximize(true, true);
         } else {
-            Workspace["slotWindowQuickTile" + z.mode]();
+            Workspace["slotWindowQuickTile" + mode]();
         }
+    }
+
+    // ---- Snap Assist ---------------------------------------------------------
+    // After a half/quarter snap, offer the other windows for the free part of
+    // the screen. Quarters are filled one by one.
+
+    property var assist: null       // { output, slots: [mode], chain: [window] }
+    property var assistView: null   // SnapAssist.qml instance
+
+    function onCurrentDesktop(w) {
+        if (w.onAllDesktops) return true;
+        const cur = Workspace.currentDesktop;
+        return w.desktops.some(d => d === cur);
+    }
+
+    function onCurrentActivity(w) {
+        return w.activities.length === 0 || w.activities.indexOf(Workspace.currentActivity) >= 0;
+    }
+
+    // A visible window already fills this rect (within a small tolerance)
+    function slotOccupied(rect, exclude) {
+        const tol = 20;
+        const ws = Workspace.stackingOrder;
+        for (let i = 0; i < ws.length; i++) {
+            const w = ws[i];
+            if (exclude.indexOf(w) >= 0 || !w.normalWindow || w.minimized || !onCurrentDesktop(w)) continue;
+            const f = w.frameGeometry;
+            if (Math.abs(f.x - rect.x) <= tol && Math.abs(f.y - rect.y) <= tol &&
+                Math.abs(f.width - rect.width) <= tol && Math.abs(f.height - rect.height) <= tol)
+                return true;
+        }
+        return false;
+    }
+
+    // Other windows to offer, most recently used first
+    function candidateWindows(exclude) {
+        const ws = Workspace.stackingOrder;
+        const out = [];
+        for (let i = ws.length - 1; i >= 0; i--) {
+            const w = ws[i];
+            if (exclude.indexOf(w) >= 0) continue;
+            if (!w.normalWindow || w.skipTaskbar || w.specialWindow || !w.moveable) continue;
+            if (!onCurrentDesktop(w) || !onCurrentActivity(w)) continue;
+            out.push(w);
+        }
+        return out;
+    }
+
+    function freeSlots(mode) {
+        const opposite = { Left: ["Right"], Right: ["Left"], Top: ["Bottom"], Bottom: ["Top"] };
+        if (opposite[mode]) return opposite[mode];
+        return ["TopLeft", "TopRight", "BottomLeft", "BottomRight"].filter(m => m !== mode);
+    }
+
+    function startAssist(w, mode, output) {
+        endAssist();
+        if (!w || w.deleted) return;
+        assist = { output: output, slots: freeSlots(mode), chain: [w] };
+        nextAssistSlot();
+    }
+
+    function nextAssistSlot() {
+        if (!assist) return;
+        while (assist.slots.length > 0) {
+            const mode = assist.slots.shift();
+            const rect = slotRect(mode, assist.output);
+            if (slotOccupied(rect, assist.chain)) {
+                log("assist: " + mode + " already occupied");
+                continue;
+            }
+            const windows = candidateWindows(assist.chain);
+            if (windows.length === 0) break;
+            assist.mode = mode;
+            log("assist: offering " + windows.length + " windows for " + mode);
+            assistView.accent = useSystemColor ? Kirigami.Theme.highlightColor : customColor;
+            assistView.open(rect, windows);
+            return;
+        }
+        endAssist();
+    }
+
+    function endAssist() {
+        if (assistView) assistView.close();
+        assist = null;
+    }
+
+    function assistPicked(w) {
+        if (!assist) return;
+        const mode = assist.mode, output = assist.output;
+        assistView.close();
+        log("assist: picked " + w.caption + " for " + mode);
+        assist.chain.push(w);
+        snapTo(w, mode, output);
+        Qt.callLater(nextAssistSlot);
     }
 
     // ---- per-window signal wiring ----------------------------------------
@@ -168,6 +274,7 @@ PlasmaCore.Dialog {
             ignoreUnknownSignals: true
 
             function onInteractiveMoveResizeStarted() {
+                root.endAssist();
                 if (target.move && root.eligible(target)) {
                     root.dragWindow = target;
                     root.zone = null;
@@ -185,6 +292,7 @@ PlasmaCore.Dialog {
                 if (z) Qt.callLater(() => root.applyZone(w, z));
             }
             function onClosed() {
+                if (root.assist && root.assist.chain.indexOf(target) >= 0) root.endAssist();
                 delete root.hooks[hookId];
                 destroy();
             }
@@ -196,9 +304,23 @@ PlasmaCore.Dialog {
         function onWindowAdded(w) { root.hookWindow(w); }
     }
 
+    Component.onDestruction: {
+        if (assistView) assistView.destroy();
+    }
+
     Component.onCompleted: {
         const ws = Workspace.stackingOrder;
         for (let i = 0; i < ws.length; i++) hookWindow(ws[i]);
+
+        // Same cache-busting load as main.qml, so updates apply without re-login
+        const c = Qt.createComponent(Qt.resolvedUrl("components/SnapAssist.qml") + "?t=" + Date.now());
+        if (c.status === Component.Error) {
+            console.warn("edgesnap11: " + c.errorString());
+        } else {
+            assistView = c.createObject(root);
+            assistView.picked.connect(assistPicked);
+            assistView.dismissed.connect(() => { log("assist: dismissed"); assist = null; });
+        }
         log("loaded, preview color: " + (useSystemColor ? "system accent" : customColor));
     }
 

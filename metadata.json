@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "timon" }],
+        "Category": "Window Management",
+        "Description": "Drag-to-edge snapping that splits portrait monitors into top/bottom halves (Windows 11 style)",
+        "EnabledByDefault": false,
+        "Icon": "preferences-system-windows-effect-slide",
+        "Id": "portraitedgesnap",
+        "License": "GPL-3.0+",
+        "Name": "Portrait Edge Snap",
+        "Version": "1.0.0"
+    },
+    "KPackageStructure": "KWin/Script",
+    "X-KDE-ConfigModule": "kwin/effects/configs/kcm_kwin4_genericscripted",
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

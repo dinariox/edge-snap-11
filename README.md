@@ -24,6 +24,23 @@ KWin's built‑in edge tiling and edge maximize are switched off because they ca
 
 ## Install / update / remove
 
+No need to clone the repo. Install, or update to the latest version:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dinariox/edge-snap-11/main/setup.sh | bash
+```
+
+Remove:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dinariox/edge-snap-11/main/uninstall.sh | bash
+```
+
+Both work from any shell (bash, zsh, fish). Requires `curl`, `tar`, `kpackagetool6`, `kwriteconfig6` and `qdbus6`
+(all part of a normal Plasma 6 install).
+
+From a clone of the repo:
+
 ```bash
 ./install.sh     # installs or updates, enables the script, turns off KWin's own edge tiling and maximize
 ./uninstall.sh   # removes the script and turns KWin's edge tiling and maximize back on

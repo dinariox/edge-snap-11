@@ -20,6 +20,11 @@ PlasmaCore.Dialog {
     // Gap between the panel and the edges of the free area
     readonly property int padding: 16
 
+    // Timing: short pause after the snap before the picker appears, then a
+    // fade + slight zoom in
+    readonly property int openDelay: 100
+    readonly property int fadeDuration: 200
+
     signal picked(var window)
     signal dismissed()
 
@@ -39,11 +44,44 @@ PlasmaCore.Dialog {
     visible: false
 
     function open(slot, windows) {
+        pending = { slot: slot, windows: windows };
+        active = true;
+        delayTimer.restart();
+    }
+
+    property var pending: null
+    property Timer delayTimer: Timer {
+        interval: assist.openDelay
+        onTriggered: assist.showNow()
+    }
+
+    // Clicking another window during the delay cancels the picker
+    property Connections pendingHooks: Connections {
+        target: KWin.Workspace
+        function onWindowActivated() {
+            if (assist.pending) assist.dismiss();
+        }
+    }
+
+    property NumberAnimation fadeIn: NumberAnimation {
+        target: assist
+        property: "opacity"
+        from: 0
+        to: 1
+        duration: assist.fadeDuration
+        easing.type: Easing.OutCubic
+    }
+
+    function showNow() {
+        if (!pending) return;
+        const slot = pending.slot;
+        candidates = pending.windows;
+        pending = null;
         const rect = { x: slot.x + padding, y: slot.y + padding,
                        width: slot.width - 2 * padding, height: slot.height - 2 * padding };
         slotRect = rect;
-        candidates = windows;
-        active = true;
+        opacity = 0;
+        grid.scale = 0.96;
         width = rect.width;
         height = rect.height;
         x = rect.x;
@@ -54,11 +92,17 @@ PlasmaCore.Dialog {
         grid.currentIndex = -1;
         requestActivate();
         scope.forceActiveFocus();
+        fadeIn.restart();
+        zoomIn.restart();
     }
 
     // Hide without reporting a dismissal (used after a pick / by EdgeSnap)
     function close() {
         active = false;
+        pending = null;
+        delayTimer.stop();
+        fadeIn.stop();
+        zoomIn.stop();
         visible = false;
     }
 
@@ -126,6 +170,15 @@ PlasmaCore.Dialog {
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationWraps: true
             model: assist.candidates
+
+            NumberAnimation on scale {
+                id: zoomIn
+                running: false
+                from: 0.96
+                to: 1
+                duration: assist.fadeDuration
+                easing.type: Easing.OutCubic
+            }
 
             Keys.onReturnPressed: if (currentIndex >= 0) assist.picked(model[currentIndex])
             Keys.onEnterPressed: if (currentIndex >= 0) assist.picked(model[currentIndex])

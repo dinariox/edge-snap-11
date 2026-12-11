@@ -9,7 +9,7 @@ Windows‑11‑style drag‑to‑edge snapping for Plasma 6 (Wayland). Portrait 
 | top edge                           | maximize          | maximize                  |
 | corners                            | quarter           | quarter                   |
 
-A preview outline shows where the window will land. The window is snapped with KWin's own quick‑tile actions,
+A blurred preview panel shows where the window will land, with the dragged window drawn in front of it (KWin always stacks script windows above normal ones, so the script shows a live thumbnail of the window there). The window is snapped with KWin's own quick‑tile actions,
 so dragging it out restores its old size, and Meta+arrow shortcuts keep working.
 
 ## Snap Assist
@@ -52,7 +52,7 @@ The first install saves your original config to `~/.config/kwinrc.edgesnap11-bac
 
 System Settings → Window Management → KWin Scripts → Edge Snap 11 → configure:
 edge trigger distance (px), corner size (% of edge), where the portrait side edge switches from top to bottom (%),
-Snap Assist on/off, preview color (system accent color by default, or a custom color), debug logging.
+Snap Assist on/off, highlight color for Snap Assist (system accent color by default, or a custom color), debug logging.
 
 ## Debugging
 
@@ -65,7 +65,7 @@ journalctl --user -f | grep edgesnap11
 - `contents/ui/main.qml`: a small entry point. KWin keeps a script's QML in memory for the whole session, keyed by its
   path, so this file loads the real script with a unique URL each time. That way `./install.sh` updates take effect
   right away, without logging out. Keep this file stable: a change to it only applies after the next login.
-- `contents/ui/EdgeSnap.qml`: zone detection, snapping, the preview outline and the Snap Assist logic.
+- `contents/ui/EdgeSnap.qml`: zone detection, snapping, the blurred preview panel and the Snap Assist logic.
 - `contents/ui/components/SnapAssist.qml`: the Snap Assist window picker.
 
 KWin also remembers each folder's file list for the session. A **new** `.qml` file added to a folder KWin has already

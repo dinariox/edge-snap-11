@@ -16,28 +16,33 @@ PlasmaCore.Dialog {
     title: "Edge Snap 11 Preview"
     location: PlasmaCore.Types.Desktop
     type: PlasmaCore.Dialog.OnScreenDisplay
-    backgroundHints: PlasmaCore.Types.NoBackground
+    // Same themed, blurred panel as Snap Assist (no colored outline)
+    backgroundHints: PlasmaCore.Types.StandardBackground
     flags: Qt.BypassWindowManagerHint | Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
     outputOnly: true
     visible: false
 
-    mainItem: Rectangle {
-        width: root.zone ? root.zone.rect.width : 1
-        height: root.zone ? root.zone.rect.height : 1
-        color: "transparent"
+    // Gap between the preview panel and the edges of the snap area
+    readonly property int previewPadding: 10
 
-        // Follow the system color scheme (accent color = highlight color)
-        Kirigami.Theme.colorSet: Kirigami.Theme.View
-        Kirigami.Theme.inherit: false
+    mainItem: Item {
+        width: root.zone ? Math.max(1, root.zone.rect.width - 2 * root.previewPadding - root.margins.left - root.margins.right) : 1
+        height: root.zone ? Math.max(1, root.zone.rect.height - 2 * root.previewPadding - root.margins.top - root.margins.bottom) : 1
 
-        Rectangle {
-            readonly property color base: root.useSystemColor ? Kirigami.Theme.highlightColor : root.customColor
-            anchors.fill: parent
-            anchors.margins: 6
-            radius: 10
-            color: Qt.alpha(base, 0.25)
-            border.color: base
-            border.width: 2
+        // KWin always stacks script windows above normal windows, so the
+        // dragged window can't be raised over the preview. Instead, draw a live
+        // thumbnail of it inside the preview at its exact screen position: the
+        // part of the window over the preview looks like it is in front.
+        Loader {
+            active: root.zone !== null && root.dragWindow !== null
+            sourceComponent: WindowThumbnail {
+                wId: root.dragWindow.internalId
+                // window position relative to this item (dialog origin + theme margin)
+                x: root.dragGeo.x - root.x - root.margins.left
+                y: root.dragGeo.y - root.y - root.margins.top
+                width: root.dragGeo.width
+                height: root.dragGeo.height
+            }
         }
     }
 
@@ -60,6 +65,7 @@ PlasmaCore.Dialog {
 
     // Window currently being dragged and the zone under the cursor
     property var dragWindow: null
+    property rect dragGeo: Qt.rect(0, 0, 0, 0)   // its frame geometry, updated while dragging
     property var zone: null   // { mode: string, output: Output, rect: {x,y,width,height} }
 
     function log(msg) {
@@ -285,6 +291,7 @@ PlasmaCore.Dialog {
             }
             function onInteractiveMoveResizeStepped() {
                 if (root.dragWindow !== target) return;
+                root.dragGeo = target.frameGeometry;
                 root.zone = root.computeZone(Workspace.cursorPos);
             }
             function onInteractiveMoveResizeFinished() {
@@ -334,7 +341,8 @@ PlasmaCore.Dialog {
             root.visible = false;
             return;
         }
-        const r = zone.rect;
+        const p = previewPadding;
+        const r = { x: zone.rect.x + p, y: zone.rect.y + p, width: zone.rect.width - 2 * p, height: zone.rect.height - 2 * p };
         root.width = r.width;
         root.height = r.height;
         root.x = r.x;

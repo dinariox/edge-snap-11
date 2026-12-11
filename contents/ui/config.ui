@@ -25,10 +25,10 @@
     <widget class="QCheckBox" name="kcfg_enableSnapAssist"><property name="text"><string>Snap Assist: after snapping, offer other windows for the free space</string></property></widget>
    </item>
    <item row="4" column="0" colspan="2">
-    <widget class="QCheckBox" name="kcfg_useSystemColor"><property name="text"><string>Use system accent color for the snap preview</string></property></widget>
+    <widget class="QCheckBox" name="kcfg_useSystemColor"><property name="text"><string>Use system accent color for highlights (Snap Assist hover/selection)</string></property></widget>
    </item>
    <item row="5" column="0">
-    <widget class="QLabel" name="l4"><property name="text"><string>Custom preview color:</string></property></widget>
+    <widget class="QLabel" name="l4"><property name="text"><string>Custom highlight color:</string></property></widget>
    </item>
    <item row="5" column="1">
     <widget class="KColorButton" name="kcfg_customColor"/>

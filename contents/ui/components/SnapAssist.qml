@@ -3,6 +3,7 @@
 // Esc / clicking elsewhere emits dismissed(). Created by EdgeSnap.qml.
 
 import QtQuick
+import QtQuick.Effects
 import org.kde.kwin as KWin
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents
@@ -15,6 +16,9 @@ PlasmaCore.Dialog {
     property var slotRect: ({ x: 0, y: 0, width: 1, height: 1 })
     property var candidates: []
     property color accent: Kirigami.Theme.highlightColor
+
+    // Gap between the panel and the edges of the free area
+    readonly property int padding: 16
 
     signal picked(var window)
     signal dismissed()
@@ -34,7 +38,9 @@ PlasmaCore.Dialog {
     hideOnWindowDeactivate: true
     visible: false
 
-    function open(rect, windows) {
+    function open(slot, windows) {
+        const rect = { x: slot.x + padding, y: slot.y + padding,
+                       width: slot.width - 2 * padding, height: slot.height - 2 * padding };
         slotRect = rect;
         candidates = windows;
         active = true;
@@ -86,24 +92,27 @@ PlasmaCore.Dialog {
         GridView {
             id: grid
             readonly property int count_: assist.candidates.length
-            readonly property real labelHeight: Kirigami.Units.gridUnit * 2
+            readonly property real labelHeight: Kirigami.Units.gridUnit * 2.5
             readonly property real spacing: Kirigami.Units.largeSpacing
             readonly property real availW: scope.width - 2 * spacing
             readonly property real availH: scope.height - 2 * spacing
 
-            // Pick the column count that gives the biggest 16:10 cards that all fit
+            // Pick the column count that gives the biggest 16:10 cards that all fit.
+            // Cards are up to ~36 grid units wide and only get smaller when they
+            // wouldn't fit; on a tie, prefer more columns (side by side).
             readonly property var layout: {
                 const n = Math.max(1, count_);
+                const maxW = Kirigami.Units.gridUnit * 36;
                 let best = { cols: 1, w: 0 };
                 for (let cols = 1; cols <= n; cols++) {
                     const rows = Math.ceil(n / cols);
                     const cw = availW / cols;
                     const ch = availH / rows;
                     // card = thumbnail (16:10) + label
-                    const w = Math.min(cw, (ch - labelHeight) * 1.6);
-                    if (w > best.w) best = { cols: cols, w: w };
+                    const w = Math.min(maxW, cw, (ch - labelHeight) * 1.6);
+                    if (w >= best.w - 0.5) best = { cols: cols, w: w };
                 }
-                const w = Math.max(120, Math.min(best.w, Kirigami.Units.gridUnit * 18));
+                const w = Math.max(120, best.w);
                 return { cols: best.cols, w: w, h: (w - spacing) / 1.6 + labelHeight + spacing };
             }
 
@@ -133,7 +142,7 @@ PlasmaCore.Dialog {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: grid.spacing / 2
-                    radius: Kirigami.Units.cornerRadius
+                    radius: Kirigami.Units.cornerRadius * 2
                     color: card.current ? Qt.alpha(assist.accent, 0.25) : "transparent"
                     border.color: card.current ? assist.accent : "transparent"
                     border.width: 2
@@ -146,15 +155,39 @@ PlasmaCore.Dialog {
                             margins: Kirigami.Units.smallSpacing
                         }
 
-                        KWin.WindowThumbnail {
-                            id: thumb
-                            wId: card.modelData.internalId
-                            readonly property real ratio: implicitHeight > 0 ? implicitWidth / implicitHeight : 1.6
-                            readonly property real s: Math.min(thumbBox.width / Math.max(1, implicitWidth),
-                                                               thumbBox.height / Math.max(1, implicitHeight), 1)
-                            width: implicitWidth * s
-                            height: implicitHeight * s
+                        // Thumbnail with rounded corners: render it into a layer
+                        // and mask that layer with a rounded rectangle
+                        Item {
+                            id: thumbClip
+                            readonly property real s: Math.min(thumbBox.width / Math.max(1, thumb.implicitWidth),
+                                                               thumbBox.height / Math.max(1, thumb.implicitHeight), 1)
+                            width: Math.round(thumb.implicitWidth * s)
+                            height: Math.round(thumb.implicitHeight * s)
                             anchors.centerIn: parent
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                maskEnabled: true
+                                maskSource: thumbMask
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1.0
+                            }
+
+                            KWin.WindowThumbnail {
+                                id: thumb
+                                anchors.fill: parent
+                                wId: card.modelData.internalId
+                            }
+                        }
+                        Item {
+                            id: thumbMask
+                            width: thumbClip.width
+                            height: thumbClip.height
+                            visible: false
+                            layer.enabled: true
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Kirigami.Units.cornerRadius * 2
+                            }
                         }
                     }
 
@@ -170,13 +203,14 @@ PlasmaCore.Dialog {
                         Kirigami.Icon {
                             id: icon
                             source: card.modelData.icon
-                            width: Kirigami.Units.iconSizes.small
+                            width: Kirigami.Units.iconSizes.smallMedium
                             height: width
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         PlasmaComponents.Label {
                             text: card.modelData.caption
                             elide: Text.ElideRight
+                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
                             width: label.width - icon.width - label.spacing
                             anchors.verticalCenter: parent.verticalCenter
                         }
